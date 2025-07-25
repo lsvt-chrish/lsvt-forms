@@ -27,25 +27,61 @@ const fields = reactive({
 
 const thankyouModal = reactive({show: false})
 let errorCount = 0
-
 let usernameAvailable = false
 
 let checkUsernameAvailability = (username) => {
-
-    const options = {
-    method: 'GET',
-    url: 'https://webservices.lightspeedvt.net/REST/V1/users/userNameAvailability',
-    params: {username: username},
-    headers: {
-        Accept: 'application/json',
-        Authorization: 'Basic RUU4OUZBMzhGOTEyQjg0NUY2RTIzQURCN0YzQjFBREU6bHN2dA=='
-    }
-    };
-
-    axios.get(options)
-    .then(function(res){
-        console.log(res)
+    console.log('Checking username availability for:', username)
+    
+    return axios.get('https://webservices.lightspeedvt.net/REST/V1/users/userNameAvailability', {
+        params: {username: username},
+        headers: {
+            Accept: 'application/json',
+            Authorization: `Basic ${btoa(`${api_key}:${api_secret}`)}`
+        }
     })
+    .then(function(res){
+        console.log('Username availability response:', res.data)
+        return res.data
+    })
+    .catch(function(error) {
+        console.error('Error checking username availability:', error)
+        return true // Assume available if there's an error
+    })
+}
+
+const handleEmailBlur = async () => {
+    const email = fields.user.email.value.trim()
+    
+    // Check if email is blank
+    if (!email || email === '') {
+        fields.user.email.error = true
+        fields.user.email.msg = 'Email is required'
+        return
+    }
+    
+    // Check if email format is valid
+    if (!validEmail(email)) {
+        fields.user.email.error = true
+        fields.user.email.msg = 'Please enter a valid email address'
+        return
+    }
+    
+    // Check username availability
+    try {
+        usernameAvailable = await checkUsernameAvailability(email)
+        
+        if (!usernameAvailable) {
+            fields.user.email.error = true
+            fields.user.email.msg = 'This email is already taken as a username'
+        } else {
+            fields.user.email.error = false
+            fields.user.email.msg = 'required'
+        }
+    } catch (error) {
+        console.error('Error checking username availability:', error)
+        fields.user.email.error = true
+        fields.user.email.msg = 'Error checking username availability'
+    }
 }
 
 function validEmail(email) {
@@ -144,6 +180,10 @@ const submit = () => {
                     fields[field][subField].error = true
                     fields[field][subField].msg = "Please enter a valid email address"
                     errorCount += 1
+                }else if(subField == 'email' && !usernameAvailable){
+                    fields[field][subField].error = true
+                    fields[field][subField].msg = "This email is already taken as a username"
+                    errorCount += 1
                 }
                 else{
                     fields[field][subField].error = false
@@ -155,14 +195,12 @@ const submit = () => {
 
     //submit form if inputs are valid
     if(errorCount == 0){
-        console.log('submitted foo')
         const entries = [...formData.entries()]
         console.log(entries)
         axios.post('https://hooks.zapier.com/hooks/catch/3298865/27t9ue6/', formData)
         .then(function(res){
-            console.log(res)
             if(res.status == 200){
-                thankyouModal.show = true
+                window.location.href = 'https://lightspeedvt.com/bbb-ty/'
             }
         })
     }
@@ -214,7 +252,7 @@ const submit = () => {
                             <div class="row justify-content-center">
                                 <div class="col-lg-5">
                                     <div class="form-group mb-3">
-                                        <BaseInput type="email" class="form-control" id="user_email" label="Email" required v-model="fields.user.email.value"/>
+                                        <BaseInput type="email" class="form-control" id="user_email" label="Email (This will be your username)" required v-model="fields.user.email.value" @blur="handleEmailBlur"/>
                                         <span v-show="fields.user.email.error" class="text-danger">{{ fields.user.email.msg }}</span>
                                     </div>
                                 </div>
