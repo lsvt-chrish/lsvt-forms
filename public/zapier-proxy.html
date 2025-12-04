@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zapier Webhook Proxy</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .preset-buttons {
+            margin-bottom: 15px;
+        }
+        .preset-buttons button {
+            background-color: #6c757d;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Zapier Webhook Proxy</h1>
+        <p>Use this page to test Zapier webhooks without CORS issues during development.</p>
+        
+        <div class="preset-buttons">
+            <h3>Quick Test Buttons:</h3>
+            <button onclick="loadPreset('location_success')">Location Success</button>
+            <button onclick="loadPreset('user_success')">User Success</button>
+            <button onclick="loadPreset('sso_success')">SSO Success</button>
+            <button onclick="loadPreset('location_error')">Location Error</button>
+            <button onclick="loadPreset('user_error')">User Error</button>
+            <button onclick="loadPreset('sso_error')">SSO Error</button>
+        </div>
+
+        <div class="form-group">
+            <label for="webhookUrl">Zapier Webhook URL:</label>
+            <input type="text" id="webhookUrl" value="https://hooks.zapier.com/hooks/catch/3298865/27t9ue6/" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+        </div>
+
+        <div class="form-group">
+            <label for="payload">JSON Payload:</label>
+            <textarea id="payload" placeholder="Enter your JSON payload here..."></textarea>
+        </div>
+
+        <button onclick="sendWebhook()">Send to Zapier</button>
+        <button onclick="clearResult()">Clear Result</button>
+
+        <div id="result" class="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const presets = {
+            location_success: {
+                type: 'location_creation_success',
+                data: {
+                    location: {
+                        locationId: 123456,
+                        name: 'Test Company Name',
+                        phone: '(555) 123-4567',
+                        sourceLocationId: 221770,
+                        address: '123 Test Street',
+                        city: 'Test City',
+                        state: 'NV',
+                        zip: '89101',
+                        country: 'US'
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            },
+            user_success: {
+                type: 'user_creation_success',
+                data: {
+                    user: {
+                        userId: 789012,
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        username: 'john.doe@testcompany.com',
+                        locationId: 123456,
+                        accessLevel: 4
+                    },
+                    location: {
+                        locationId: 123456,
+                        name: 'Test Company Name',
+                        phone: '(555) 123-4567',
+                        sourceLocationId: 221770,
+                        address: '123 Test Street',
+                        city: 'Test City',
+                        state: 'NV',
+                        zip: '89101',
+                        country: 'US'
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            },
+            sso_success: {
+                type: 'sso_generation_success',
+                data: {
+                    ssoUrl: 'https://snbbb.lightspeedvt.com/login?token=test-sso-token-12345',
+                    user: {
+                        userId: 789012,
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        username: 'john.doe@testcompany.com',
+                        locationId: 123456,
+                        accessLevel: 4
+                    },
+                    location: {
+                        locationId: 123456,
+                        name: 'Test Company Name',
+                        phone: '(555) 123-4567',
+                        sourceLocationId: 221770,
+                        address: '123 Test Street',
+                        city: 'Test City',
+                        state: 'NV',
+                        zip: '89101',
+                        country: 'US'
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    userId: 789012,
+                    timestamp: new Date().toISOString()
+                }
+            },
+            location_error: {
+                type: 'location_creation_error',
+                data: {
+                    error: {
+                        step: 'location_creation',
+                        message: 'Location creation failed - API rate limit exceeded',
+                        response: {
+                            error: 'Rate limit exceeded',
+                            code: 429,
+                            message: 'Too many requests'
+                        },
+                        status: 429
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            },
+            user_error: {
+                type: 'user_creation_error',
+                data: {
+                    error: {
+                        step: 'user_creation',
+                        message: 'User creation failed - Email already exists',
+                        response: {
+                            error: 'User already exists',
+                            code: 409,
+                            message: 'A user with this email already exists'
+                        },
+                        status: 409,
+                        userData: {
+                            firstName: 'John',
+                            lastName: 'Doe',
+                            email: 'john.doe@testcompany.com',
+                            phone: '(555) 123-4567',
+                            username: 'john.doe@testcompany.com',
+                            locationId: 123456,
+                            accessLevel: 4
+                        },
+                        locationId: 123456
+                    },
+                    location: {
+                        locationId: 123456,
+                        name: 'Test Company Name',
+                        phone: '(555) 123-4567',
+                        sourceLocationId: 221770,
+                        address: '123 Test Street',
+                        city: 'Test City',
+                        state: 'NV',
+                        zip: '89101',
+                        country: 'US'
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            },
+            sso_error: {
+                type: 'sso_generation_error',
+                data: {
+                    error: {
+                        step: 'sso_generation',
+                        message: 'SSO link generation failed - User not found',
+                        response: {
+                            error: 'User not found',
+                            code: 404,
+                            message: 'The specified user does not exist'
+                        },
+                        status: 404,
+                        userId: 789012
+                    },
+                    user: {
+                        userId: 789012,
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        username: 'john.doe@testcompany.com',
+                        locationId: 123456,
+                        accessLevel: 4
+                    },
+                    location: {
+                        locationId: 123456,
+                        name: 'Test Company Name',
+                        phone: '(555) 123-4567',
+                        sourceLocationId: 221770,
+                        address: '123 Test Street',
+                        city: 'Test City',
+                        state: 'NV',
+                        zip: '89101',
+                        country: 'US'
+                    },
+                    formData: {
+                        firstName: 'John',
+                        lastName: 'Doe',
+                        email: 'john.doe@testcompany.com',
+                        phone: '(555) 123-4567',
+                        companyName: 'Test Company Name'
+                    },
+                    timestamp: new Date().toISOString()
+                }
+            }
+        };
+
+        function loadPreset(presetName) {
+            const preset = presets[presetName];
+            if (preset) {
+                document.getElementById('payload').value = JSON.stringify(preset, null, 2);
+            }
+        }
+
+        async function sendWebhook() {
+            const webhookUrl = document.getElementById('webhookUrl').value;
+            const payloadText = document.getElementById('payload').value;
+            const resultDiv = document.getElementById('result');
+
+            try {
+                // Parse JSON payload
+                const payload = JSON.parse(payloadText);
+
+                console.log('Sending to Zapier:', webhookUrl);
+                console.log('Payload:', payload);
+
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const responseText = await response.text();
+
+                resultDiv.style.display = 'block';
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `✅ SUCCESS!\nStatus: ${response.status} ${response.statusText}\nResponse: ${responseText}`;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = `❌ ERROR!\nStatus: ${response.status} ${response.statusText}\nResponse: ${responseText}`;
+                }
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `❌ ERROR!\n${error.message}`;
+            }
+        }
+
+        function clearResult() {
+            document.getElementById('result').style.display = 'none';
+        }
+
+        // Load a default preset on page load
+        window.onload = function() {
+            loadPreset('location_success');
+        };
+    </script>
+</body>
+</html> 
